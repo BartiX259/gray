@@ -42,6 +42,8 @@ impl Context {
         self.reverse_walk(Self::fit_width);
         self.walk(Self::grow_width);
         self.reverse_walk(Self::wrap_text);
+        self.reverse_walk(Self::fit_height);
+        self.walk(Self::grow_height);
         self.print_result();
     }
 
@@ -61,6 +63,25 @@ impl Context {
             parent.set_width(parent.width() + node.width());
         } else {
             parent.set_width(parent.width().max(node.width()));
+        }
+    }
+
+    fn fit_height(node: &mut Node, parent: &mut Node) {
+        if let Size::Fixed(h) = node.cfg_height() {
+            node.set_height(h);
+        } else {
+            let mut add_height = 0;
+            let (pt, pb, _, _) = node.padding();
+            add_height += pt + pb;
+            if let Dir::Vertical = node.dir() {
+                add_height += (node.children().len().max(1) - 1) * node.child_gap();
+            }
+            node.set_height(node.height() + add_height);
+        }
+        if let Dir::Vertical = parent.dir() {
+            parent.set_height(parent.height() + node.height());
+        } else {
+            parent.set_height(parent.height().max(node.height()));
         }
     }
 
@@ -186,20 +207,21 @@ impl Context {
         }
 
         for line in l.cfg.text.lines() {
-            if line.len() <= l.width {
+            if line.chars().count() <= l.width {
                 l.lines.push(line.to_string());
                 continue;
             }
             let mut new_line = String::new();
             for word in line.split_whitespace() {
-                if word.len() + new_line.len() > l.width {
+                let word_len = word.chars().count();
+                if word_len + new_line.chars().count() > l.width {
                     if !new_line.is_empty() {
                         let trimmed_len = new_line.trim_end().len();
                         new_line.truncate(trimmed_len);
                         l.lines.push(new_line);
                         new_line = String::new();
                     }
-                    if word.len() <= l.width {
+                    if word_len <= l.width {
                         new_line.push_str(word);
                         new_line.push(' ');
                     } else {
@@ -228,6 +250,67 @@ impl Context {
         l.height = l.lines.len();
     }
 
+    fn grow_height(node: &mut Node, mut children: Vec<&mut Node>) {
+        let growable_indices: Vec<usize> = children.iter()
+            .enumerate()
+            .filter(|(_, c)| matches!(c.cfg_height(), Size::Grow))
+            .map(|(i, _)| i)
+            .collect();
+        if growable_indices.is_empty() {
+            return;
+        }
+        let (pt, pb, _, _) = node.padding();
+        if let Dir::Horizontal = node.dir() {
+            let height = node.height() - pt - pb;
+            for &i in &growable_indices {
+                children[i].set_height(height);
+            }
+            return;
+        }
+        let mut remaining: isize = node.height() as isize;
+        remaining -= pt as isize + pb as isize;
+        remaining -= (children.len() as isize - 1) * node.child_gap() as isize;
+        let child_height: usize = children.iter().map(|c| c.height()).sum();
+        remaining -= child_height as isize;
+        while remaining > 0 && !growable_indices.is_empty() {
+            let mut smallest = usize::MAX;
+            let mut second_smallest = usize::MAX;
+            let mut count_smallest = 0;
+            for &i in &growable_indices {
+                let growable = &children[i];
+                let height = growable.height();
+                if height < smallest {
+                    second_smallest = smallest;
+                    smallest = height;
+                    count_smallest = 1;
+                } else if height < second_smallest {
+                    second_smallest = height;
+                } else if height == smallest {
+                    count_smallest += 1;
+                }
+            }
+            let add_height = (second_smallest - smallest).min(remaining as usize / count_smallest);
+            if add_height == 0 {
+                for &i in &growable_indices {
+                    if remaining > 0 && children[i].height() as usize == smallest {
+                        let ch = children[i].height();
+                        children[i].set_height(ch + 1);
+                        remaining -= 1;
+                    }
+                }
+                break;
+            }
+            for &i in &growable_indices {
+                let growable = &children[i];
+                let height = growable.height();
+                if height == smallest {
+                    children[i].set_height(height + add_height);
+                    remaining -= add_height as isize;
+                }
+            }
+        }
+    }
+
     fn print_result(&self) {
         let mut parent_stack = vec![self.nodes.len()];
         let mut indent = 0;
@@ -241,6 +324,7 @@ impl Context {
                 Node::Label(l) => print!("Label {:?}", l.lines)
             }
             print!(" width {}", node.width());
+            print!(" height {}", node.height());
             let len = node.children().len();
             if len == 0 {
                 println!();

@@ -93,4 +93,10 @@ impl Node {
             Node::Label(l) => Size::Fixed(l.cfg.text.len()),
         }
     }
+    pub fn cfg_height(&self) -> Size {
+        match self {
+            Node::Div(d) => d.cfg.h.clone(),
+            Node::Label(l) => Size::Fixed(l.height), // Text will be wrapped by the time this is called
+        }
+    }
 }
