@@ -4,7 +4,7 @@ use gray::types::color::Color;
 
 fn main() {
     let result = gray!(w: 50, h: 50 => {
-        div!(w: Size::Grow, bg: Color::Red => {
+        div!(w: Size::Fixed(20), bg: Color::Red => {
             label!("I am using the library!");
             
             div!(w: Size::Grow, bg: Color::Blue => {

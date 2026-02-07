@@ -45,15 +45,16 @@ impl Context {
     }
 
     fn fit_width(node: &mut Node, parent: &mut Node) {
-        let mut add_width = 0;
-        let (_, _, pl, pr) = node.padding();
-        add_width += pl + pr;
-        if let Dir::Horizontal = node.dir() {
-            add_width += (node.children().len().max(1) - 1) * node.child_gap();
-        }
-        node.set_width(node.width() + add_width);
         if let Size::Fixed(w) = node.cfg_width() {
-            node.set_width(node.width().max(w));
+            node.set_width(w);
+        } else {
+            let mut add_width = 0;
+            let (_, _, pl, pr) = node.padding();
+            add_width += pl + pr;
+            if let Dir::Horizontal = node.dir() {
+                add_width += (node.children().len().max(1) - 1) * node.child_gap();
+            }
+            node.set_width(node.width() + add_width);
         }
         if let Dir::Horizontal = parent.dir() {
             parent.set_width(parent.width() + node.width());
@@ -68,42 +69,105 @@ impl Context {
             .filter(|(_, c)| matches!(c.cfg_width(), Size::Grow))
             .map(|(i, _)| i)
             .collect();
-        if growable_indices.is_empty() {
+        let shrinkable_indices: Vec<usize> = children.iter()
+            .enumerate()
+            .filter(|(_, c)| matches!(c, Node::Label(_)))
+            .map(|(i, _)| i)
+            .collect();
+        if growable_indices.is_empty() && shrinkable_indices.is_empty() {
             return;
         }
+        let (_, _, pl, pr) = node.padding();
         if let Dir::Vertical = node.dir() {
-            let width = node.width();
+            let width = node.width() - pl - pr;
             for &i in &growable_indices {
                 children[i].set_width(width);
             }
+            for &i in &shrinkable_indices {
+                let cw = children[i].width();
+                children[i].set_width(cw.min(width));
+            }
             return;
         }
-        let mut remaining = node.width();
-        let (_, _, pl, pr) = node.padding();
-        remaining -= pl + pr;
-        remaining -= (children.len() - 1) * node.child_gap();
+        let mut remaining: isize = node.width() as isize;
+        remaining -= pl as isize + pr as isize;
+        remaining -= (children.len() as isize - 1) * node.child_gap() as isize;
         let child_width: usize = children.iter().map(|c| c.width()).sum();
-        remaining -= child_width;
-        while remaining > 0 {
+        remaining -= child_width as isize;
+        while remaining > 0 && !growable_indices.is_empty() {
             let mut smallest = usize::MAX;
             let mut second_smallest = usize::MAX;
+            let mut count_smallest = 0;
             for &i in &growable_indices {
                 let growable = &children[i];
                 let width = growable.width();
                 if width < smallest {
                     second_smallest = smallest;
                     smallest = width;
+                    count_smallest = 1;
                 } else if width < second_smallest {
                     second_smallest = width;
+                } else if width == smallest {
+                    count_smallest += 1;
                 }
             }
-            let add_width = (second_smallest - smallest).min(remaining / growable_indices.len());
+            let add_width = (second_smallest - smallest).min(remaining as usize / count_smallest);
+            if add_width == 0 {
+                for &i in &growable_indices {
+                    if remaining > 0 && children[i].width() as usize == smallest {
+                        let cw = children[i].width();
+                        children[i].set_width(cw + 1);
+                        remaining -= 1;
+                    }
+                }
+                break;
+            }
             for &i in &growable_indices {
                 let growable = &children[i];
                 let width = growable.width();
                 if width == smallest {
                     children[i].set_width(width + add_width);
-                    remaining -= add_width;
+                    remaining -= add_width as isize;
+                }
+            }
+        }
+        while remaining < 0 && !shrinkable_indices.is_empty() {
+            let mut largest = 0;
+            let mut second_largest = 0;
+            let mut count_largest = 0;
+            for &i in &shrinkable_indices {
+                let growable = &children[i];
+                let width = growable.width();
+                if width > largest {
+                    second_largest = largest;
+                    largest = width;
+                    count_largest = 1;
+                } else if width > second_largest {
+                    second_largest = width;
+                } else if width == largest {
+                    count_largest += 1;
+                }
+            }
+            if largest == 0 {
+                break;
+            }
+            let sub_width = (largest - second_largest).min((-remaining) as usize / count_largest);
+            if sub_width == 0 {
+                for &i in &shrinkable_indices {
+                    if remaining < 0 && children[i].width() as usize == largest {
+                        let w = children[i].width();
+                        children[i].set_width(w - 1);
+                        remaining += 1;
+                    }
+                }
+                break;
+            }
+            for &i in &shrinkable_indices {
+                let growable = &children[i];
+                let width = growable.width();
+                if width == largest {
+                    children[i].set_width(width - sub_width);
+                    remaining += sub_width as isize;
                 }
             }
         }
@@ -119,7 +183,7 @@ impl Context {
             }
             match node {
                 Node::Div(_) => print!("Div"),
-                Node::Label(_) => print!("Label")
+                Node::Label(l) => print!("Label \"{}\"", l.cfg.text)
             }
             print!(" width {}", node.width());
             let len = node.children().len();
