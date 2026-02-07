@@ -3,7 +3,7 @@ use gray::{gray, div, label};
 use gray::types::color::Color;
 
 fn main() {
-    let result = gray!(w: 50, h: 50 => {
+    let _result = gray!(w: 50, h: 50 => {
         div!(w: Size::Fixed(20), bg: Color::Red => {
             label!("I am using the library!");
             

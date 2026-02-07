@@ -21,6 +21,7 @@ pub struct Label {
     pub parent: usize,
     pub width: usize,
     pub height: usize,
+    pub lines: Vec<String>
 }
 
 impl Node {

@@ -41,6 +41,7 @@ impl Context {
         self.reverse_walk_order.push(0);
         self.reverse_walk(Self::fit_width);
         self.walk(Self::grow_width);
+        self.reverse_walk(Self::wrap_text);
         self.print_result();
     }
 
@@ -173,6 +174,60 @@ impl Context {
         }
     }
 
+    fn wrap_text(node: &mut Node, _parent: &mut Node) {
+        let Node::Label(l) = node else {
+            return;
+        };
+
+        if l.width == 0 {
+            l.lines = Vec::new();
+            l.height = 0;
+            return;
+        }
+
+        for line in l.cfg.text.lines() {
+            if line.len() <= l.width {
+                l.lines.push(line.to_string());
+                continue;
+            }
+            let mut new_line = String::new();
+            for word in line.split_whitespace() {
+                if word.len() + new_line.len() > l.width {
+                    if !new_line.is_empty() {
+                        let trimmed_len = new_line.trim_end().len();
+                        new_line.truncate(trimmed_len);
+                        l.lines.push(new_line);
+                        new_line = String::new();
+                    }
+                    if word.len() <= l.width {
+                        new_line.push_str(word);
+                        new_line.push(' ');
+                    } else {
+                        let mut char_iter = word.chars().peekable();
+                        while char_iter.peek().is_some() {
+                            let chunk: String = char_iter.by_ref().take(l.width).collect();
+                            if char_iter.peek().is_some() {
+                                l.lines.push(chunk);
+                            } else {
+                                new_line = chunk.clone();
+                            }
+                        }
+                    }
+                    continue;
+                }
+                new_line.push_str(word);
+                new_line.push(' ');
+            }
+            if !new_line.is_empty() {
+                let trimmed_len = new_line.trim_end().len();
+                new_line.truncate(trimmed_len);
+                l.lines.push(new_line);
+            }
+        }
+
+        l.height = l.lines.len();
+    }
+
     fn print_result(&self) {
         let mut parent_stack = vec![self.nodes.len()];
         let mut indent = 0;
@@ -183,7 +238,7 @@ impl Context {
             }
             match node {
                 Node::Div(_) => print!("Div"),
-                Node::Label(l) => print!("Label \"{}\"", l.cfg.text)
+                Node::Label(l) => print!("Label {:?}", l.lines)
             }
             print!(" width {}", node.width());
             let len = node.children().len();
@@ -225,7 +280,7 @@ thread_local! {
     static CURRENT_CTX: RefCell<Option<Context>> = RefCell::new(None);
 }
 impl Context {
-    pub fn scoped<F, R>(mut ctx: Context, f: F) -> (Context, R) 
+    pub fn scoped<F, R>(ctx: Context, f: F) -> (Context, R) 
     where F: FnOnce() -> R 
     {
         CURRENT_CTX.with(|slot| *slot.borrow_mut() = Some(ctx));
