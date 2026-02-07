@@ -1,9 +1,9 @@
 #[macro_export]
 macro_rules! gray {
-    ( $($code:tt)* ) => {
+    ( w: $w:expr, h: $h:expr => $($code:tt)* ) => {
         {
             // Create a new context and run the code within its scope
-            let (mut ctx, _) = $crate::Context::scoped($crate::Context::new(), || {
+            let (mut ctx, _) = $crate::Context::scoped($crate::Context::new($w, $h), || {
                 $($code)*
             });
             ctx.build();

@@ -1,6 +1,6 @@
 use crate::types::color::Color;
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Clone)]
 pub enum Size {
     #[default]
     Fit,

@@ -1,4 +1,4 @@
-use crate::types::config::{DivConfig, LabelConfig};
+use crate::types::config::{Dir, DivConfig, LabelConfig, Size};
 
 #[derive(Debug)]
 pub enum Node {
@@ -11,14 +11,16 @@ pub struct Div {
     pub cfg: DivConfig,
     pub parent: usize,
     pub children: Vec<usize>,
-    pub width: usize
+    pub width: usize,
+    pub height: usize,
 }
 
 #[derive(Debug, Default)]
 pub struct Label {
     pub cfg: LabelConfig,
     pub parent: usize,
-    pub width: usize
+    pub width: usize,
+    pub height: usize,
 }
 
 impl Node {
@@ -28,21 +30,6 @@ impl Node {
             Node::Label(l) => l.parent,
         }
     }
-
-    pub fn width(&self) -> usize {
-        match self {
-            Node::Div(d) => d.width,
-            Node::Label(l) => l.width,
-        }
-    }
-
-    pub fn set_width(&mut self, width: usize) {
-        match self {
-            Node::Div(d) => d.width = width,
-            Node::Label(l) => l.width = width,
-        }
-    }
-
     pub fn children(&self) -> &[usize] {
         match self {
             Node::Div(d) => &d.children,
@@ -53,6 +40,56 @@ impl Node {
         match self {
             Node::Div(d) => d.children.push(child),
             _ => (),
+        }
+    }
+
+    pub fn width(&self) -> usize {
+        match self {
+            Node::Div(d) => d.width,
+            Node::Label(l) => l.width,
+        }
+    }
+    pub fn set_width(&mut self, width: usize) {
+        match self {
+            Node::Div(d) => d.width = width,
+            Node::Label(l) => l.width = width,
+        }
+    }
+    pub fn height(&self) -> usize {
+        match self {
+            Node::Div(d) => d.height,
+            Node::Label(l) => l.height,
+        }
+    }
+    pub fn set_height(&mut self, height: usize) {
+        match self {
+            Node::Div(d) => d.height = height,
+            Node::Label(l) => l.height = height,
+        }
+    }
+
+    pub fn dir(&self) -> &Dir {
+        match self {
+            Node::Div(d) => &d.cfg.dir,
+            Node::Label(_) => &Dir::Horizontal,
+        }
+    }
+    pub fn padding(&self) -> (usize, usize, usize, usize) {
+        match self {
+            Node::Div(d) => (d.cfg.pt, d.cfg.pb, d.cfg.pl, d.cfg.pr),
+            Node::Label(_) => (0, 0, 0, 0),
+        }
+    }
+    pub fn child_gap(&self) -> usize {
+        match self {
+            Node::Div(d) => d.cfg.gap,
+            Node::Label(_) => 0,
+        }
+    }
+    pub fn cfg_width(&self) -> Size {
+        match self {
+            Node::Div(d) => d.cfg.w.clone(),
+            Node::Label(l) => Size::Fixed(l.cfg.text.len()),
         }
     }
 }
