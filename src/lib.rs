@@ -51,6 +51,7 @@ impl Context {
     fn fit_width(node: &mut Node, parent: &mut Node) {
         if let Size::Fixed(w) = node.cfg_width() {
             node.set_width(w);
+            node.set_min_width(w);
         } else {
             let mut add_width = 0;
             let (_, _, pl, pr) = node.padding();
@@ -60,10 +61,19 @@ impl Context {
             }
             node.set_width(node.width() + add_width);
         }
+        let min_width = node.cfg_min_width();
+        if min_width != i32::MAX as usize {
+            node.set_min_width(min_width);
+            if min_width > node.width() {
+                node.set_width(min_width);
+            }
+        }
         if let Dir::Horizontal = parent.dir() {
             parent.set_width(parent.width() + node.width());
+            parent.set_min_width(parent.min_width() + node.min_width());
         } else {
             parent.set_width(parent.width().max(node.width()));
+            parent.set_min_width(parent.min_width().max(node.min_width()));
         }
     }
 
@@ -92,9 +102,9 @@ impl Context {
             .filter(|(_, c)| matches!(c.cfg_width(), Size::Grow))
             .map(|(i, _)| i)
             .collect();
-        let shrinkable_indices: Vec<usize> = children.iter()
+        let mut shrinkable_indices: Vec<usize> = children.iter()
             .enumerate()
-            .filter(|(_, c)| matches!(c, Node::Label(_)))
+            .filter(|(_, c)| c.min_width() < c.width())
             .map(|(i, _)| i)
             .collect();
         let (_, _, pl, pr) = node.padding();
@@ -174,20 +184,28 @@ impl Context {
             let sub_width = (largest - second_largest).min((-remaining) as usize / count_largest);
             if sub_width == 0 {
                 for &i in &shrinkable_indices {
-                    if remaining < 0 && children[i].width() as usize == largest {
-                        let w = children[i].width();
+                    let w = children[i].width();
+                    if remaining < 0 && w == largest && w > children[i].min_width() {
                         children[i].set_width(w - 1);
                         remaining += 1;
                     }
                 }
                 break;
             }
-            for &i in &shrinkable_indices {
+            for j in 0..shrinkable_indices.len() {
+                let i = shrinkable_indices[j];
                 let growable = &children[i];
                 let width = growable.width();
                 if width == largest {
-                    children[i].set_width(width - sub_width);
-                    remaining += sub_width as isize;
+                    let min_width = growable.min_width();
+                    if min_width >= width - sub_width {
+                        children[i].set_width(min_width);
+                        remaining += (width - min_width) as isize;
+                        shrinkable_indices.swap_remove(j);
+                    } else {
+                        children[i].set_width(width - sub_width);
+                        remaining += sub_width as isize;
+                    }
                 }
             }
         }

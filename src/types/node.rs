@@ -14,7 +14,8 @@ pub struct Div {
     pub width: usize,
     pub height: usize,
     pub x: usize,
-    pub y: usize
+    pub y: usize,
+    pub min_width: usize
 }
 
 #[derive(Debug, Default)]
@@ -25,7 +26,8 @@ pub struct Label {
     pub height: usize,
     pub lines: Vec<String>,
     pub x: usize,
-    pub y: usize
+    pub y: usize,
+    pub min_width: usize
 }
 
 impl Node {
@@ -58,6 +60,18 @@ impl Node {
         match self {
             Node::Div(d) => d.width = width,
             Node::Label(l) => l.width = width,
+        }
+    }
+    pub fn min_width(&self) -> usize {
+        match self {
+            Node::Div(d) => d.min_width,
+            Node::Label(l) => l.min_width,
+        }
+    }
+    pub fn set_min_width(&mut self, min_width: usize) {
+        match self {
+            Node::Div(d) => d.min_width = min_width,
+            Node::Label(l) => l.min_width = min_width,
         }
     }
     pub fn height(&self) -> usize {
@@ -93,13 +107,13 @@ impl Node {
     }
     pub fn padding(&self) -> (usize, usize, usize, usize) {
         match self {
-            Node::Div(d) => (d.cfg.pt, d.cfg.pb, d.cfg.pl, d.cfg.pr),
+            Node::Div(d) => (d.cfg.pt as usize, d.cfg.pb as usize, d.cfg.pl as usize, d.cfg.pr as usize),
             Node::Label(_) => (0, 0, 0, 0),
         }
     }
     pub fn child_gap(&self) -> usize {
         match self {
-            Node::Div(d) => d.cfg.gap,
+            Node::Div(d) => d.cfg.gap as usize,
             Node::Label(_) => 0,
         }
     }
@@ -113,6 +127,12 @@ impl Node {
         match self {
             Node::Div(d) => d.cfg.h.clone(),
             Node::Label(l) => Size::Fixed(l.height), // Text will be wrapped by the time this is called
+        }
+    }
+    pub fn cfg_min_width(&self) -> usize {
+        match self {
+            Node::Div(d) => d.cfg.minw as usize,
+            Node::Label(l) => l.cfg.text.split_whitespace().map(|str| str.len()).max().unwrap_or(0)
         }
     }
 }

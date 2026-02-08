@@ -10,7 +10,7 @@ fn main() {
         let buf = gray!(w: 50, h: 30 => {
             div!(w: Size::Fixed(size), h: Size::Grow, bg: Color::Red => {
                 label!(text: "I am using the library!", overflow: Overflow::Wrap);
-                div!(w: Size::Grow, h: Size::Grow, bg: Color::Blue => {
+                div!(w: Size::Grow, h: Size::Grow, bg: Color::Blue, minw: 10 => {
                     label!(text: "Nested");
                 });
             });

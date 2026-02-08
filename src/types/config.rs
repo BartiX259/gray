@@ -27,22 +27,22 @@ pub enum Dir {
     Horizontal,
     Vertical,
 }
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct DivConfig {
     pub w: Size,
     pub h: Size,
-    pub gap: usize,
+    pub gap: i32,
     pub align: Align,
     pub dir: Dir,
     pub bg: Color,
-    pub minw: Option<usize>,
-    pub minh: Option<usize>,
-    pub maxw: Option<usize>,
-    pub maxh: Option<usize>,
-    pub pt: usize,
-    pub pb: usize,
-    pub pl: usize,
-    pub pr: usize,
+    pub minw: i32,
+    pub minh: i32,
+    pub maxw: i32,
+    pub maxh: i32,
+    pub pt: i32,
+    pub pb: i32,
+    pub pl: i32,
+    pub pr: i32,
 }
 
 #[derive(Debug, Default)]
@@ -57,4 +57,25 @@ pub struct LabelConfig {
     pub text: String,
     pub fg: Color,
     pub overflow: Overflow
+}
+
+impl Default for DivConfig {
+    fn default() -> Self {
+        Self {
+            w: Default::default(),
+            h: Default::default(),
+            gap: 0,
+            align: Default::default(),
+            dir: Default::default(),
+            bg: Default::default(),
+            minw: i32::MAX,
+            minh: i32::MAX,
+            maxw: i32::MAX, 
+            maxh: i32::MAX,
+            pt: 0,
+            pb: 0,
+            pl: 0,
+            pr: 0,
+        }
+    }
 }
