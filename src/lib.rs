@@ -52,6 +52,7 @@ impl Context {
         if let Size::Fixed(w) = node.cfg_width() {
             node.set_width(w);
             node.set_min_width(w);
+            node.set_max_width(w);
         } else {
             let mut add_width = 0;
             let (_, _, pl, pr) = node.padding();
@@ -62,18 +63,29 @@ impl Context {
             node.set_width(node.width() + add_width);
         }
         let min_width = node.cfg_min_width();
-        if min_width != i32::MAX as usize {
+        if min_width != usize::MAX {
             node.set_min_width(min_width);
             if min_width > node.width() {
                 node.set_width(min_width);
             }
         }
+        let max_width = node.cfg_max_width();
+        if max_width != usize::MAX {
+            node.set_max_width(max_width);
+            if max_width < node.width() {
+                node.set_width(max_width);
+            }
+        } else if let Size::Grow = node.cfg_width() {
+            node.set_max_width(usize::MAX);
+        }
         if let Dir::Horizontal = parent.dir() {
             parent.set_width(parent.width() + node.width());
             parent.set_min_width(parent.min_width() + node.min_width());
+            parent.set_max_width(parent.max_width().saturating_add(node.max_width()));
         } else {
             parent.set_width(parent.width().max(node.width()));
             parent.set_min_width(parent.min_width().max(node.min_width()));
+            parent.set_max_width(parent.max_width().max(node.max_width()));
         }
     }
 
@@ -91,7 +103,7 @@ impl Context {
             node.set_height(node.height() + add_height);
         }
         let min_height = node.cfg_min_height();
-        if min_height != i32::MAX as usize {
+        if min_height != usize::MAX {
             node.set_min_height(min_height);
             if min_height > node.height() {
                 node.set_height(min_height);
@@ -107,9 +119,9 @@ impl Context {
     }
 
     fn grow_width(node: &mut Node, mut children: Vec<&mut Node>) {
-        let growable_indices: Vec<usize> = children.iter()
+        let mut growable_indices: Vec<usize> = children.iter()
             .enumerate()
-            .filter(|(_, c)| matches!(c.cfg_width(), Size::Grow))
+            .filter(|(_, c)| c.max_width() > c.width())
             .map(|(i, _)| i)
             .collect();
         let mut shrinkable_indices: Vec<usize> = children.iter()
@@ -134,6 +146,7 @@ impl Context {
         remaining -= (children.len().max(1) as isize - 1) * node.child_gap() as isize;
         let child_width: usize = children.iter().map(|c| c.width()).sum();
         remaining -= child_width as isize;
+        let mut last_remaining = remaining;
         while remaining > 0 && !growable_indices.is_empty() {
             let mut smallest = usize::MAX;
             let mut second_smallest = usize::MAX;
@@ -154,22 +167,37 @@ impl Context {
             let add_width = (second_smallest - smallest).min(remaining as usize / count_smallest);
             if add_width == 0 {
                 for &i in &growable_indices {
-                    if remaining > 0 && children[i].width() as usize == smallest {
-                        let cw = children[i].width();
+                    let cw = children[i].width();
+                    if remaining > 0 && cw == smallest && cw < children[i].max_width() {
                         children[i].set_width(cw + 1);
                         remaining -= 1;
                     }
                 }
-                break;
             }
-            for &i in &growable_indices {
+            let mut to_remove = vec![];
+            for j in 0..growable_indices.len() {
+                let i = growable_indices[j];
                 let growable = &children[i];
                 let width = growable.width();
                 if width == smallest {
-                    children[i].set_width(width + add_width);
-                    remaining -= add_width as isize;
+                    let max_width = growable.max_width();
+                    if max_width <= width + add_width {
+                        children[i].set_width(max_width);
+                        remaining -= (max_width - width) as isize;
+                        to_remove.push(j);
+                    } else {
+                        children[i].set_width(width + add_width);
+                        remaining -= add_width as isize;
+                    }
                 }
             }
+            for j in to_remove.iter().rev() {
+                growable_indices.swap_remove(*j);
+            }
+            if last_remaining == remaining {
+                break;
+            }
+            last_remaining = remaining;
         }
         while remaining < 0 && !shrinkable_indices.is_empty() {
             let mut largest = 0;
@@ -194,14 +222,14 @@ impl Context {
             let sub_width = (largest - second_largest).min((-remaining) as usize / count_largest);
             if sub_width == 0 {
                 for &i in &shrinkable_indices {
-                    let w = children[i].width();
-                    if remaining < 0 && w == largest && w > children[i].min_width() {
-                        children[i].set_width(w - 1);
+                    let cw = children[i].width();
+                    if remaining < 0 && cw == largest && cw > children[i].min_width() {
+                        children[i].set_width(cw - 1);
                         remaining += 1;
                     }
                 }
-                break;
             }
+            let mut to_remove = vec![];
             for j in 0..shrinkable_indices.len() {
                 let i = shrinkable_indices[j];
                 let growable = &children[i];
@@ -211,13 +239,20 @@ impl Context {
                     if min_width >= width - sub_width {
                         children[i].set_width(min_width);
                         remaining += (width - min_width) as isize;
-                        shrinkable_indices.swap_remove(j);
+                        to_remove.push(j);
                     } else {
                         children[i].set_width(width - sub_width);
                         remaining += sub_width as isize;
                     }
                 }
             }
+            for j in to_remove.iter().rev() {
+                shrinkable_indices.swap_remove(*j);
+            }
+            if last_remaining == remaining {
+                break;
+            }
+            last_remaining = remaining;
         }
         // If children are too big, hide the largest one until they fit
         while remaining < 0 {
@@ -339,6 +374,7 @@ impl Context {
         remaining -= (children.len() as isize - 1) * node.child_gap() as isize;
         let child_height: usize = children.iter().map(|c| c.height()).sum();
         remaining -= child_height as isize;
+        let mut last_remaining = remaining;
         while remaining > 0 && !growable_indices.is_empty() {
             let mut smallest = usize::MAX;
             let mut second_smallest = usize::MAX;
@@ -359,13 +395,12 @@ impl Context {
             let add_height = (second_smallest - smallest).min(remaining as usize / count_smallest);
             if add_height == 0 {
                 for &i in &growable_indices {
-                    if remaining > 0 && children[i].height() as usize == smallest {
-                        let ch = children[i].height();
+                    let ch = children[i].height();
+                    if remaining > 0 && ch == smallest {
                         children[i].set_height(ch + 1);
                         remaining -= 1;
                     }
                 }
-                break;
             }
             for &i in &growable_indices {
                 let growable = &children[i];
@@ -375,6 +410,10 @@ impl Context {
                     remaining -= add_height as isize;
                 }
             }
+            if last_remaining == remaining {
+                break;
+            }
+            last_remaining = remaining;
         }
     }
 
@@ -397,7 +436,7 @@ impl Context {
         }
     }
 
-    pub fn screen_buffer(mut self) -> ScreenBuffer {
+    pub fn screen_buffer(&mut self) -> ScreenBuffer {
         let root = &self.nodes[0];
         let mut buf = ScreenBuffer::new(root.width(), root.height());
         self.walk(|node, _| {
@@ -422,7 +461,7 @@ impl Context {
         buf
     }
 
-    fn print_result(&self) {
+    pub fn print_result(&self) {
         let mut parent_stack = vec![self.nodes.len()];
         let mut indent = 0;
         for i in 0..self.nodes.len() {
@@ -437,6 +476,14 @@ impl Context {
             print!(" width {}", node.width());
             print!(" height {}", node.height());
             print!(" pos {:?}", node.pos());
+            print!(" minw {:?}", node.min_width());
+            let maxw = node.max_width();
+            if node.max_width() >= usize::MAX - 1 {
+                print!(" maxw inf");
+            } else {
+                print!(" maxw {:?}", maxw);
+            }
+            print!(" minh {:?}", node.min_height());
             let len = node.children().len();
             if len == 0 {
                 println!();

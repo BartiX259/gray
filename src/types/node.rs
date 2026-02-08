@@ -16,7 +16,8 @@ pub struct Div {
     pub x: usize,
     pub y: usize,
     pub min_width: usize,
-    pub min_height: usize
+    pub min_height: usize,
+    pub max_width: usize
 }
 
 #[derive(Debug, Default)]
@@ -29,7 +30,12 @@ pub struct Label {
     pub x: usize,
     pub y: usize,
     pub min_width: usize,
-    pub min_height: usize
+    pub min_height: usize,
+    pub max_width: usize
+}
+
+fn i32_to_usize(i: i32) -> usize {
+    if i == i32::MAX { usize::MAX } else { i as usize }
 }
 
 impl Node {
@@ -100,6 +106,18 @@ impl Node {
             Node::Label(l) => l.min_height = min_height,
         }
     }
+    pub fn max_width(&self) -> usize {
+        match self {
+            Node::Div(d) => d.max_width,
+            Node::Label(l) => l.max_width,
+        }
+    }
+    pub fn set_max_width(&mut self, max_width: usize) {
+        match self {
+            Node::Div(d) => d.max_width = max_width,
+            Node::Label(l) => l.max_width = max_width,
+        }
+    }
     pub fn pos(&self) -> (usize, usize) {
         match self {
             Node::Div(d) => (d.x, d.y),
@@ -145,13 +163,19 @@ impl Node {
     }
     pub fn cfg_min_width(&self) -> usize {
         match self {
-            Node::Div(d) => d.cfg.minw as usize,
+            Node::Div(d) => i32_to_usize(d.cfg.minw),
             Node::Label(l) => l.cfg.text.split_whitespace().map(|str| str.len()).max().unwrap_or(0)
+        }
+    }
+    pub fn cfg_max_width(&self) -> usize {
+        match self {
+            Node::Div(d) => i32_to_usize(d.cfg.maxw),
+            Node::Label(_) => usize::MAX // MAX - 1 makes labels growable, MAX limits them to their length, idk which is better
         }
     }
     pub fn cfg_min_height(&self) -> usize {
         match self {
-            Node::Div(d) => d.cfg.minh as usize,
+            Node::Div(d) => i32_to_usize(d.cfg.minh),
             Node::Label(_) => 1
         }
     }

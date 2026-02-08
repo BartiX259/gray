@@ -7,8 +7,7 @@ macro_rules! gray {
                 $($code)*
             });
             ctx.build();
-            let buf = ctx.screen_buffer();
-            buf
+            ctx
         }
     };
 }
