@@ -1,5 +1,5 @@
 use std::cell::RefCell;
-use crate::types::{config::{Dir, DivConfig, LabelConfig, Size}, node::{Div, Label, Node}, render::{Pixel, ScreenBuffer}};
+use crate::types::{config::{Dir, DivConfig, LabelConfig, Overflow, Size}, node::{Div, Label, Node}, render::{Pixel, ScreenBuffer}};
 
 pub mod types;
 mod macros;
@@ -45,7 +45,7 @@ impl Context {
         self.reverse_walk(Self::fit_height);
         self.walk(Self::grow_height);
         self.walk(Self::positions);
-        self.print_result();
+        // self.print_result();
     }
 
     fn fit_width(node: &mut Node, parent: &mut Node) {
@@ -97,9 +97,6 @@ impl Context {
             .filter(|(_, c)| matches!(c, Node::Label(_)))
             .map(|(i, _)| i)
             .collect();
-        if growable_indices.is_empty() && shrinkable_indices.is_empty() {
-            return;
-        }
         let (_, _, pl, pr) = node.padding();
         if let Dir::Vertical = node.dir() {
             let width = node.width() - pl - pr;
@@ -114,7 +111,7 @@ impl Context {
         }
         let mut remaining: isize = node.width() as isize;
         remaining -= pl as isize + pr as isize;
-        remaining -= (children.len() as isize - 1) * node.child_gap() as isize;
+        remaining -= (children.len().max(1) as isize - 1) * node.child_gap() as isize;
         let child_width: usize = children.iter().map(|c| c.width()).sum();
         remaining -= child_width as isize;
         while remaining > 0 && !growable_indices.is_empty() {
@@ -194,6 +191,24 @@ impl Context {
                 }
             }
         }
+        // If children are too big, hide the largest one until they fit
+        while remaining < 0 {
+            let mut largest = 0;
+            let mut largest_idx = 0;
+            for i in 0..children.len() {
+                let w = children[i].width();
+                if children[i].width() > largest {
+                    largest = w;
+                    largest_idx = i;
+                }
+            }
+            if largest == 0 {
+                break;
+            }
+            children[largest_idx].set_width(0);
+            children[largest_idx].set_height(0);
+            remaining += largest as isize;
+        }
     }
 
     fn wrap_text(node: &mut Node, _parent: &mut Node) {
@@ -204,6 +219,29 @@ impl Context {
         if l.width == 0 {
             l.lines = Vec::new();
             l.height = 0;
+            return;
+        }
+
+        if matches!(l.cfg.overflow, Overflow::Truncate | Overflow::Ellipsis) {
+            let Some(line) = l.cfg.text.lines().next() else {
+                l.lines = Vec::new();
+                l.height = 0;
+                l.width = 0;
+                return;
+            };
+            if line.chars().count() <= l.width {
+                l.lines.push(line.to_string());
+            } else if let Overflow::Truncate = l.cfg.overflow {
+                l.lines.push(line[0..l.width].to_string());
+            } else if let Overflow::Ellipsis = l.cfg.overflow {
+                let mut str = String::new();
+                if l.width > 3 {
+                    str.push_str(&line[0..l.width - 3]);
+                }
+                str.push_str(&".".repeat(l.width.min(3)));
+                l.lines.push(str);
+            }
+            l.height = 1;
             return;
         }
 
