@@ -2,6 +2,7 @@
 pub enum Color {
     #[default]
     Reset, // Resets to the terminal's default foreground/background
+    None, // Keeps the previous color
 
     // --- Standard ANSI Colors (30-37) ---
     Black,
@@ -35,6 +36,7 @@ impl Color {
     /// Returns the ANSI escape sequence for setting the FOREGROUND color
     pub fn to_fg_str(&self) -> String {
         match self {
+            Color::None => String::new(),
             Color::Reset => "\x1b[39m".to_string(),
             
             // Standard
@@ -67,6 +69,7 @@ impl Color {
     /// (Background codes are usually Foreground + 10)
     pub fn to_bg_str(&self) -> String {
         match self {
+            Color::None => String::new(),
             Color::Reset => "\x1b[49m".to_string(),
 
             // Standard

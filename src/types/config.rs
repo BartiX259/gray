@@ -56,6 +56,5 @@ pub enum Overflow {
 pub struct LabelConfig {
     pub text: String,
     pub fg: Color,
-    pub bg: Color,
     pub overflow: Overflow
 }

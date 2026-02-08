@@ -1,5 +1,5 @@
 use std::cell::RefCell;
-use crate::types::{config::{Dir, DivConfig, LabelConfig, Size}, node::{Div, Label, Node}};
+use crate::types::{config::{Dir, DivConfig, LabelConfig, Size}, node::{Div, Label, Node}, render::{Pixel, ScreenBuffer}};
 
 pub mod types;
 mod macros;
@@ -329,6 +329,31 @@ impl Context {
                 y += child_gap;
             }
         }
+    }
+
+    pub fn screen_buffer(mut self) -> ScreenBuffer {
+        let root = &self.nodes[0];
+        let mut buf = ScreenBuffer::new(root.width(), root.height());
+        self.walk(|node, _| {
+            match node {
+                Node::Div(d) => {
+                    for y in 0..d.height {
+                        for x in 0..d.width {
+                            buf.set_pixel(x + d.x, y + d.y, Pixel { bg: d.cfg.bg, ..Default::default() });
+                        }
+                    }
+                }
+                Node::Label(l) => {
+                    for y in 0..l.height {
+                        for x in 0..l.width {
+                            let ch = l.lines[y].chars().nth(x).unwrap_or(' ');
+                            buf.set_pixel(x + l.x, y + l.y, Pixel { fg: l.cfg.fg, bg: types::color::Color::None, ch });
+                        }
+                    }
+                }
+            }
+        });
+        buf
     }
 
     fn print_result(&self) {
