@@ -44,6 +44,7 @@ impl Context {
         self.reverse_walk(Self::wrap_text);
         self.reverse_walk(Self::fit_height);
         self.walk(Self::grow_height);
+        self.walk(Self::positions);
         self.print_result();
     }
 
@@ -311,6 +312,25 @@ impl Context {
         }
     }
 
+    fn positions(node: &mut Node, children: Vec<&mut Node>) {
+        let (mut x, mut y) = node.pos();
+        let (pt, _, pl, _) = node.padding();
+        let child_gap = node.child_gap();
+        let dir = node.dir();
+        x += pl;
+        y += pt;
+        for child in children {
+            child.set_pos(x, y);
+            if let Dir::Horizontal = dir {
+                x += child.width();
+                x += child_gap;
+            } else {
+                y += child.height();
+                y += child_gap;
+            }
+        }
+    }
+
     fn print_result(&self) {
         let mut parent_stack = vec![self.nodes.len()];
         let mut indent = 0;
@@ -325,6 +345,7 @@ impl Context {
             }
             print!(" width {}", node.width());
             print!(" height {}", node.height());
+            print!(" pos {:?}", node.pos());
             let len = node.children().len();
             if len == 0 {
                 println!();

@@ -13,6 +13,8 @@ pub struct Div {
     pub children: Vec<usize>,
     pub width: usize,
     pub height: usize,
+    pub x: usize,
+    pub y: usize
 }
 
 #[derive(Debug, Default)]
@@ -21,7 +23,9 @@ pub struct Label {
     pub parent: usize,
     pub width: usize,
     pub height: usize,
-    pub lines: Vec<String>
+    pub lines: Vec<String>,
+    pub x: usize,
+    pub y: usize
 }
 
 impl Node {
@@ -66,6 +70,18 @@ impl Node {
         match self {
             Node::Div(d) => d.height = height,
             Node::Label(l) => l.height = height,
+        }
+    }
+    pub fn pos(&self) -> (usize, usize) {
+        match self {
+            Node::Div(d) => (d.x, d.y),
+            Node::Label(l) => (l.x, l.y)
+        }
+    }
+    pub fn set_pos(&mut self, x: usize, y: usize) {
+        match self {
+            Node::Div(d) => { d.x = x; d.y = y },
+            Node::Label(l) => { l.x = x; l.y = y }
         }
     }
 
