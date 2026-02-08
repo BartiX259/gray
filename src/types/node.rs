@@ -15,7 +15,8 @@ pub struct Div {
     pub height: usize,
     pub x: usize,
     pub y: usize,
-    pub min_width: usize
+    pub min_width: usize,
+    pub min_height: usize
 }
 
 #[derive(Debug, Default)]
@@ -27,7 +28,8 @@ pub struct Label {
     pub lines: Vec<String>,
     pub x: usize,
     pub y: usize,
-    pub min_width: usize
+    pub min_width: usize,
+    pub min_height: usize
 }
 
 impl Node {
@@ -86,6 +88,18 @@ impl Node {
             Node::Label(l) => l.height = height,
         }
     }
+    pub fn min_height(&self) -> usize {
+        match self {
+            Node::Div(d) => d.min_height,
+            Node::Label(l) => l.min_height,
+        }
+    }
+    pub fn set_min_height(&mut self, min_height: usize) {
+        match self {
+            Node::Div(d) => d.min_height = min_height,
+            Node::Label(l) => l.min_height = min_height,
+        }
+    }
     pub fn pos(&self) -> (usize, usize) {
         match self {
             Node::Div(d) => (d.x, d.y),
@@ -133,6 +147,12 @@ impl Node {
         match self {
             Node::Div(d) => d.cfg.minw as usize,
             Node::Label(l) => l.cfg.text.split_whitespace().map(|str| str.len()).max().unwrap_or(0)
+        }
+    }
+    pub fn cfg_min_height(&self) -> usize {
+        match self {
+            Node::Div(d) => d.cfg.minh as usize,
+            Node::Label(_) => 1
         }
     }
 }

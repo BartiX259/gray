@@ -80,6 +80,7 @@ impl Context {
     fn fit_height(node: &mut Node, parent: &mut Node) {
         if let Size::Fixed(h) = node.cfg_height() {
             node.set_height(h);
+            node.set_min_height(h);
         } else {
             let mut add_height = 0;
             let (pt, pb, _, _) = node.padding();
@@ -89,10 +90,19 @@ impl Context {
             }
             node.set_height(node.height() + add_height);
         }
+        let min_height = node.cfg_min_height();
+        if min_height != i32::MAX as usize {
+            node.set_min_height(min_height);
+            if min_height > node.height() {
+                node.set_height(min_height);
+            }
+        }
         if let Dir::Vertical = parent.dir() {
             parent.set_height(parent.height() + node.height());
+            parent.set_min_height(parent.min_height() + node.min_height());
         } else {
             parent.set_height(parent.height().max(node.height()));
+            parent.set_min_height(parent.min_height().max(node.min_height()));
         }
     }
 
