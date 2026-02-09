@@ -175,25 +175,25 @@ impl Node {
     pub fn cfg_width(&self) -> Size {
         match self {
             Node::Div(d) => d.cfg.w.clone(),
-            Node::Label(l) => Size::Fixed(l.cfg.text.len()),
+            Node::Label(l) => Size::Fixed(l.cfg.text.split_whitespace().map(|str| str.len()).max().unwrap_or(0)),
         }
     }
     pub fn cfg_height(&self) -> Size {
         match self {
             Node::Div(d) => d.cfg.h.clone(),
-            Node::Label(l) => Size::Fixed(l.height), // Text will be wrapped by the time this is called
+            Node::Label(_) => Size::Fit
         }
     }
     pub fn cfg_min_width(&self) -> usize {
         match self {
             Node::Div(d) => i32_to_usize(d.cfg.minw),
-            Node::Label(l) => l.cfg.text.split_whitespace().map(|str| str.len()).max().unwrap_or(0)
+            Node::Label(l) => l.cfg.text.split_whitespace().map(|str| str.len()).max().unwrap_or(0) / 2
         }
     }
     pub fn cfg_max_width(&self) -> usize {
         match self {
             Node::Div(d) => i32_to_usize(d.cfg.maxw),
-            Node::Label(_) => usize::MAX // Max width gets set automatically
+            Node::Label(l) => l.cfg.text.len()
         }
     }
     pub fn cfg_min_height(&self) -> usize {

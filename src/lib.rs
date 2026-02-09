@@ -74,7 +74,7 @@ impl Context {
             if max_width < node.width() {
                 node.set_width(max_width);
             }
-        } else if let Size::Grow = node.cfg_width() {
+        } else if matches!(node.cfg_width(), Size::Grow | Size::Percent(_)) {
             node.set_max_width(usize::MAX);
         }
         if let Dir::Horizontal = parent.dir() {
@@ -115,7 +115,7 @@ impl Context {
             if max_height < node.height() {
                 node.set_height(max_height);
             }
-        } else if let Size::Grow = node.cfg_height() {
+        } else if matches!(node.cfg_height(), Size::Grow | Size::Percent(_)) {
             node.set_max_height(usize::MAX);
         }
         if let Dir::Vertical = parent.dir() {
@@ -130,6 +130,20 @@ impl Context {
     }
 
     fn grow_width(node: &mut Node, mut children: Vec<&mut Node>) {
+        let (_, _, pl, pr) = node.padding();
+        let total_child_gap = (children.len().max(1) - 1) * node.child_gap();
+        for i in 0..children.len() {
+            if let Size::Percent(p) = children[i].cfg_width() {
+                let width = node.width().saturating_sub(pl + pr + total_child_gap);
+                let minw = children[i].min_width();
+                let maxw = children[i].max_width();
+                let new = ((width as f32 * p) as usize).max(minw).min(maxw);
+                children[i].set_width(new);
+                if maxw == usize::MAX {
+                    children[i].set_max_width(new);
+                }
+            }
+        }
         let mut growable_indices: Vec<usize> = children.iter()
             .enumerate()
             .filter(|(_, c)| c.max_width() > c.width())
@@ -140,7 +154,6 @@ impl Context {
             .filter(|(_, c)| c.min_width() < c.width())
             .map(|(i, _)| i)
             .collect();
-        let (_, _, pl, pr) = node.padding();
         if let Dir::Vertical = node.dir() {
             let width = node.width().saturating_sub(pl + pr);
             for &i in &growable_indices {
@@ -158,8 +171,8 @@ impl Context {
             return;
         }
         let mut remaining: isize = node.width() as isize;
-        remaining -= pl as isize + pr as isize;
-        remaining -= (children.len().max(1) as isize - 1) * node.child_gap() as isize;
+        remaining -= (pl + pr) as isize;
+        remaining -= total_child_gap as isize;
         let child_width: usize = children.iter().map(|c| c.width()).sum();
         remaining -= child_width as isize;
         let mut last_remaining = remaining;
@@ -368,10 +381,24 @@ impl Context {
             }
         }
 
-        l.height = l.lines.len();
+        l.max_height = l.lines.len();
     }
 
     fn grow_height(node: &mut Node, mut children: Vec<&mut Node>) {
+        let (pt, pb, _, _) = node.padding();
+        let total_child_gap = (children.len().max(1) - 1) * node.child_gap();
+        for i in 0..children.len() {
+            if let Size::Percent(p) = children[i].cfg_height() {
+                let height = node.height().saturating_sub(pt + pb + total_child_gap);
+                let minh = children[i].min_height();
+                let maxh = children[i].max_height();
+                let new = ((height as f32 * p) as usize).max(minh).min(maxh);
+                children[i].set_height(new);
+                if maxh == usize::MAX {
+                    children[i].set_max_height(new);
+                }
+            }
+        }
         let mut growable_indices: Vec<usize> = children.iter()
             .enumerate()
             .filter(|(_, c)| c.max_height() > c.height())
@@ -380,7 +407,6 @@ impl Context {
         if growable_indices.is_empty() {
             return;
         }
-        let (pt, pb, _, _) = node.padding();
         if let Dir::Horizontal = node.dir() {
             let height = node.height().saturating_sub(pt + pb);
             for &i in &growable_indices {
@@ -394,8 +420,8 @@ impl Context {
             return;
         }
         let mut remaining: isize = node.height() as isize;
-        remaining -= pt as isize + pb as isize;
-        remaining -= (children.len() as isize - 1) * node.child_gap() as isize;
+        remaining -= (pt + pb) as isize;
+        remaining -= total_child_gap as isize;
         let child_height: usize = children.iter().map(|c| c.height()).sum();
         remaining -= child_height as isize;
         let mut last_remaining = remaining;
@@ -517,6 +543,9 @@ impl Context {
                 }
                 Node::Label(l) => {
                     for y in 0..l.height {
+                        if y >= l.lines.len() {
+                            break;
+                        }
                         for x in 0..l.width {
                             let ch = l.lines[y].chars().nth(x).unwrap_or(' ');
                             buf.set_pixel(x + l.x, y + l.y, Pixel { fg: l.cfg.fg, bg: types::color::Color::None, ch });

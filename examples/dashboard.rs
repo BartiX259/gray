@@ -15,13 +15,20 @@ fn main() {
                 });
             });
             div!(w: Size::Grow, h: Size::Grow, dir: Dir::Vertical, align: Align::Center, gap: 1, p: 1, bg: Color::Blue  => {
-                div!(w: Size::Grow, h: Size::Grow, bg: Color::Green, minh: 20);
+                div!(w: Size::Grow, h: Size::Grow, bg: Color::Green, minh: 20 => {
+                    label!("Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.");
+                });
                 div!(w: Size::Fixed(5), h: Size::Fixed(5), bg: Color::Yellow);
                 div!(w: Size::Grow, h: Size::Grow, bg: Color::Magenta, maxh: 2);
+            });
+            div!(w: Size::Grow, h: Size::Grow, gap: 3, maxw: 15 => {
+                div!(w: Size::Percent(0.3), h: Size::Grow, bg: Color::White);
+                div!(w: Size::Grow, h: Size::Grow, bg: Color::Black);
             });
         });
         let buf = ctx.screen_buffer();
         let str = buf.flush_to_string();
+        // println!("===");
         // ctx.print_result();
         println!("{}", str);
         thread::sleep(time::Duration::from_millis(100));
