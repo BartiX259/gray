@@ -39,6 +39,9 @@ pub struct Label {
 fn i32_to_usize(i: i32) -> usize {
     if i == i32::MAX { usize::MAX } else { i as usize }
 }
+fn pad(p_dir: i32, p: i32) -> usize {
+    if p_dir == 0 { p as usize } else { p_dir as usize }
+}
 
 impl Node {
     pub fn parent(&self) -> usize {
@@ -153,7 +156,7 @@ impl Node {
     }
     pub fn padding(&self) -> (usize, usize, usize, usize) {
         match self {
-            Node::Div(d) => (d.cfg.pt as usize, d.cfg.pb as usize, d.cfg.pl as usize, d.cfg.pr as usize),
+            Node::Div(d) => (pad(d.cfg.pt, d.cfg.p), pad(d.cfg.pb, d.cfg.p), pad(d.cfg.pl, d.cfg.p), pad(d.cfg.pr, d.cfg.p)),
             Node::Label(_) => (0, 0, 0, 0),
         }
     }

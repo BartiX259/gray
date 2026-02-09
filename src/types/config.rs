@@ -43,6 +43,7 @@ pub struct DivConfig {
     pub pb: i32,
     pub pl: i32,
     pub pr: i32,
+    pub p: i32,
 }
 
 #[derive(Debug, Default)]
@@ -76,6 +77,7 @@ impl Default for DivConfig {
             pb: 0,
             pl: 0,
             pr: 0,
+            p: 0,
         }
     }
 }

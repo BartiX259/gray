@@ -142,7 +142,7 @@ impl Context {
             .collect();
         let (_, _, pl, pr) = node.padding();
         if let Dir::Vertical = node.dir() {
-            let width = node.width() - pl - pr;
+            let width = node.width().saturating_sub(pl + pr);
             for &i in &growable_indices {
                 children[i].set_width(width);
             }
@@ -382,7 +382,7 @@ impl Context {
         }
         let (pt, pb, _, _) = node.padding();
         if let Dir::Horizontal = node.dir() {
-            let height = node.height() - pt - pb;
+            let height = node.height().saturating_sub(pt + pb);
             for &i in &growable_indices {
                 children[i].set_height(height);
             }
@@ -457,15 +457,14 @@ impl Context {
         let (mut x, mut y) = node.pos();
         let (pt, pb, pl, pr) = node.padding();
         let child_gap = node.child_gap();
+        let total_child_gap = (children.len().max(1) - 1) * child_gap;
         let dir = node.dir();
         x += pl;
         y += pt;
         let available_width = node.width().saturating_sub(pl + pr);
         if let Dir::Horizontal = dir {
-            let mut remaining_width = available_width;
-            remaining_width -= (children.len().max(1) - 1) * child_gap;
             let child_width: usize = children.iter().map(|c| c.width()).sum();
-            remaining_width -= child_width;
+            let remaining_width = available_width.saturating_sub(total_child_gap + child_width);
             match node.align() {
                 Align::TopLeft | Align::Left | Align::BotLeft => (),
                 Align::Top | Align::Center | Align::Bot => x += remaining_width / 2,
@@ -474,10 +473,8 @@ impl Context {
         }
         let available_height = node.height().saturating_sub(pt + pb);
         if let Dir::Vertical = dir {
-            let mut remaining_height = available_height;
-            remaining_height -= (children.len().max(1) - 1) * child_gap;
             let child_height: usize = children.iter().map(|c| c.height()).sum();
-            remaining_height -= child_height;
+            let remaining_height = available_height.saturating_sub(total_child_gap + child_height);
             match node.align() {
                 Align::TopLeft | Align::Top | Align::TopRight => (),
                 Align::Left | Align::Center | Align::Right => y += remaining_height / 2,
