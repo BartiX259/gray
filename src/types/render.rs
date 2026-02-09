@@ -57,7 +57,7 @@ impl ScreenBuffer {
         let mut output = String::with_capacity(self.pixels.len() + self.height * 5);
         
         // Clear screen and move cursor to top-left
-        output.push_str("\x1b[2J\x1b[H"); 
+        // output.push_str("\x1b[2J\x1b[H"); 
 
         let mut last_fg = Color::Reset;
         let mut last_bg = Color::Reset;
@@ -78,6 +78,8 @@ impl ScreenBuffer {
                 }
                 output.push(px.ch);
             }
+            output.push_str(&Color::Reset.to_bg_str());
+            last_bg = Color::Reset;
             output.push('\n');
         }
         output.push_str(&Color::Reset.to_fg_str());

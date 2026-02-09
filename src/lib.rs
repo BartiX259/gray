@@ -1,5 +1,5 @@
 use std::cell::RefCell;
-use crate::types::{config::{Dir, DivConfig, LabelConfig, Overflow, Size}, node::{Div, Label, Node}, render::{Pixel, ScreenBuffer}};
+use crate::types::{config::{Align, Dir, DivConfig, LabelConfig, Overflow, Size}, node::{Div, Label, Node}, render::{Pixel, ScreenBuffer}};
 
 pub mod types;
 mod macros;
@@ -150,6 +150,11 @@ impl Context {
                 let cw = children[i].width();
                 children[i].set_width(cw.min(width));
             }
+            for i in 0..children.len() {
+                if width < children[i].min_width() {
+                    children[i].set_width(0);
+                }
+            }
             return;
         }
         let mut remaining: isize = node.width() as isize;
@@ -265,23 +270,26 @@ impl Context {
             }
             last_remaining = remaining;
         }
-        // If children are too big, hide the largest one until they fit
+        // If children are too big, hide the smallest one until they fit
         while remaining < 0 {
-            let mut largest = 0;
-            let mut largest_idx = 0;
+            let mut smallest = usize::MAX;
+            let mut smallest_idx = 0;
             for i in 0..children.len() {
                 let w = children[i].width();
-                if children[i].width() > largest {
-                    largest = w;
-                    largest_idx = i;
+                if w == 0 {
+                    continue;
+                }
+                if w < smallest {
+                    smallest = w;
+                    smallest_idx = i;
                 }
             }
-            if largest == 0 {
+            if smallest == usize::MAX {
                 break;
             }
-            children[largest_idx].set_width(0);
-            children[largest_idx].set_height(0);
-            remaining += largest as isize;
+            children[smallest_idx].set_width(0);
+            children[smallest_idx].set_height(0);
+            remaining += smallest as isize;
         }
     }
 
@@ -378,6 +386,11 @@ impl Context {
             for &i in &growable_indices {
                 children[i].set_height(height);
             }
+            for i in 0..children.len() {
+                if height < children[i].min_height() {
+                    children[i].set_height(0);
+                }
+            }
             return;
         }
         let mut remaining: isize = node.height() as isize;
@@ -442,17 +455,51 @@ impl Context {
 
     fn positions(node: &mut Node, children: Vec<&mut Node>) {
         let (mut x, mut y) = node.pos();
-        let (pt, _, pl, _) = node.padding();
+        let (pt, pb, pl, pr) = node.padding();
         let child_gap = node.child_gap();
         let dir = node.dir();
         x += pl;
         y += pt;
+        let available_width = node.width().saturating_sub(pl + pr);
+        if let Dir::Horizontal = dir {
+            let mut remaining_width = available_width;
+            remaining_width -= (children.len().max(1) - 1) * child_gap;
+            let child_width: usize = children.iter().map(|c| c.width()).sum();
+            remaining_width -= child_width;
+            match node.align() {
+                Align::TopLeft | Align::Left | Align::BotLeft => (),
+                Align::Top | Align::Center | Align::Bot => x += remaining_width / 2,
+                Align::TopRight | Align::Right | Align::BotRight => x += remaining_width
+            }
+        }
+        let available_height = node.height().saturating_sub(pt + pb);
+        if let Dir::Vertical = dir {
+            let mut remaining_height = available_height;
+            remaining_height -= (children.len().max(1) - 1) * child_gap;
+            let child_height: usize = children.iter().map(|c| c.height()).sum();
+            remaining_height -= child_height;
+            match node.align() {
+                Align::TopLeft | Align::Top | Align::TopRight => (),
+                Align::Left | Align::Center | Align::Right => y += remaining_height / 2,
+                Align::BotLeft | Align::Bot | Align::BotRight => y += remaining_height
+            }
+        }
         for child in children {
             child.set_pos(x, y);
             if let Dir::Horizontal = dir {
+                match node.align() {
+                    Align::TopLeft | Align::Top | Align::TopRight => (),
+                    Align::Left | Align::Center | Align::Right => child.set_pos(x, y + (available_height.saturating_sub(child.height())) / 2),
+                    Align::BotLeft | Align::Bot | Align::BotRight => child.set_pos(x, y + available_height.saturating_sub(child.height()))
+                }
                 x += child.width();
                 x += child_gap;
             } else {
+                match node.align() {
+                    Align::TopLeft | Align::Left | Align::BotLeft => (),
+                    Align::Top | Align::Center | Align::Bot => child.set_pos(x + (available_width.saturating_sub(child.width())) / 2, y),
+                    Align::TopRight | Align::Right | Align::BotRight => child.set_pos(x + available_width.saturating_sub(child.width()), y)
+                }
                 y += child.height();
                 y += child_gap;
             }
@@ -514,6 +561,7 @@ impl Context {
                 print!(" maxh {:?}", maxh);
             }
             let len = node.children().len();
+            println!(" children {len}");
             if len == 0 {
                 println!();
             }

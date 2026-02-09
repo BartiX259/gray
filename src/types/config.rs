@@ -8,7 +8,7 @@ pub enum Size {
     Fixed(usize),
     Percent(f32)
 }
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Clone)]
 pub enum Align {
     #[default]
     TopLeft,

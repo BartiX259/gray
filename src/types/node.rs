@@ -1,4 +1,4 @@
-use crate::types::config::{Dir, DivConfig, LabelConfig, Size};
+use crate::types::config::{Align, Dir, DivConfig, LabelConfig, Size};
 
 #[derive(Debug)]
 pub enum Node {
@@ -163,6 +163,12 @@ impl Node {
             Node::Label(_) => 0,
         }
     }
+    pub fn align(&self) -> Align {
+        match self {
+            Node::Div(d) => d.cfg.align.clone(),
+            Node::Label(_) => Default::default()
+        }
+    }
     pub fn cfg_width(&self) -> Size {
         match self {
             Node::Div(d) => d.cfg.w.clone(),
@@ -184,7 +190,7 @@ impl Node {
     pub fn cfg_max_width(&self) -> usize {
         match self {
             Node::Div(d) => i32_to_usize(d.cfg.maxw),
-            Node::Label(_) => usize::MAX // MAX - 1 makes labels growable, MAX limits them to their length, idk which is better
+            Node::Label(_) => usize::MAX // Max width gets set automatically
         }
     }
     pub fn cfg_min_height(&self) -> usize {
@@ -196,7 +202,7 @@ impl Node {
     pub fn cfg_max_height(&self) -> usize {
         match self {
             Node::Div(d) => i32_to_usize(d.cfg.maxh),
-            Node::Label(l) => usize::MAX
+            Node::Label(_) => usize::MAX // Max height gets set automatically
         }
     }
 }
