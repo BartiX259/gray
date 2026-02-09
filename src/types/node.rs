@@ -16,8 +16,9 @@ pub struct Div {
     pub x: usize,
     pub y: usize,
     pub min_width: usize,
+    pub max_width: usize,
     pub min_height: usize,
-    pub max_width: usize
+    pub max_height: usize
 }
 
 #[derive(Debug, Default)]
@@ -30,8 +31,9 @@ pub struct Label {
     pub x: usize,
     pub y: usize,
     pub min_width: usize,
+    pub max_width: usize,
     pub min_height: usize,
-    pub max_width: usize
+    pub max_height: usize
 }
 
 fn i32_to_usize(i: i32) -> usize {
@@ -82,6 +84,18 @@ impl Node {
             Node::Label(l) => l.min_width = min_width,
         }
     }
+    pub fn max_width(&self) -> usize {
+        match self {
+            Node::Div(d) => d.max_width,
+            Node::Label(l) => l.max_width,
+        }
+    }
+    pub fn set_max_width(&mut self, max_width: usize) {
+        match self {
+            Node::Div(d) => d.max_width = max_width,
+            Node::Label(l) => l.max_width = max_width,
+        }
+    }
     pub fn height(&self) -> usize {
         match self {
             Node::Div(d) => d.height,
@@ -106,16 +120,16 @@ impl Node {
             Node::Label(l) => l.min_height = min_height,
         }
     }
-    pub fn max_width(&self) -> usize {
+    pub fn max_height(&self) -> usize {
         match self {
-            Node::Div(d) => d.max_width,
-            Node::Label(l) => l.max_width,
+            Node::Div(d) => d.max_height,
+            Node::Label(l) => l.max_height,
         }
     }
-    pub fn set_max_width(&mut self, max_width: usize) {
+    pub fn set_max_height(&mut self, max_height: usize) {
         match self {
-            Node::Div(d) => d.max_width = max_width,
-            Node::Label(l) => l.max_width = max_width,
+            Node::Div(d) => d.max_height = max_height,
+            Node::Label(l) => l.max_height = max_height,
         }
     }
     pub fn pos(&self) -> (usize, usize) {
@@ -177,6 +191,12 @@ impl Node {
         match self {
             Node::Div(d) => i32_to_usize(d.cfg.minh),
             Node::Label(_) => 1
+        }
+    }
+    pub fn cfg_max_height(&self) -> usize {
+        match self {
+            Node::Div(d) => i32_to_usize(d.cfg.maxh),
+            Node::Label(l) => usize::MAX
         }
     }
 }

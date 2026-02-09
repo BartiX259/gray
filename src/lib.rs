@@ -45,7 +45,6 @@ impl Context {
         self.reverse_walk(Self::fit_height);
         self.walk(Self::grow_height);
         self.walk(Self::positions);
-        // self.print_result();
     }
 
     fn fit_width(node: &mut Node, parent: &mut Node) {
@@ -93,6 +92,7 @@ impl Context {
         if let Size::Fixed(h) = node.cfg_height() {
             node.set_height(h);
             node.set_min_height(h);
+            node.set_max_height(h);
         } else {
             let mut add_height = 0;
             let (pt, pb, _, _) = node.padding();
@@ -109,12 +109,23 @@ impl Context {
                 node.set_height(min_height);
             }
         }
+        let max_height = node.cfg_max_height();
+        if max_height != usize::MAX {
+            node.set_max_height(max_height);
+            if max_height < node.height() {
+                node.set_height(max_height);
+            }
+        } else if let Size::Grow = node.cfg_height() {
+            node.set_max_height(usize::MAX);
+        }
         if let Dir::Vertical = parent.dir() {
             parent.set_height(parent.height() + node.height());
             parent.set_min_height(parent.min_height() + node.min_height());
+            parent.set_max_height(parent.max_height().saturating_add(node.max_height()));
         } else {
             parent.set_height(parent.height().max(node.height()));
             parent.set_min_height(parent.min_height().max(node.min_height()));
+            parent.set_max_height(parent.max_height().max(node.max_height()));
         }
     }
 
@@ -353,9 +364,9 @@ impl Context {
     }
 
     fn grow_height(node: &mut Node, mut children: Vec<&mut Node>) {
-        let growable_indices: Vec<usize> = children.iter()
+        let mut growable_indices: Vec<usize> = children.iter()
             .enumerate()
-            .filter(|(_, c)| matches!(c.cfg_height(), Size::Grow))
+            .filter(|(_, c)| c.max_height() > c.height())
             .map(|(i, _)| i)
             .collect();
         if growable_indices.is_empty() {
@@ -396,19 +407,31 @@ impl Context {
             if add_height == 0 {
                 for &i in &growable_indices {
                     let ch = children[i].height();
-                    if remaining > 0 && ch == smallest {
+                    if remaining > 0 && ch == smallest && ch < children[i].max_height() {
                         children[i].set_height(ch + 1);
                         remaining -= 1;
                     }
                 }
             }
-            for &i in &growable_indices {
+            let mut to_remove = vec![];
+            for j in 0..growable_indices.len() {
+                let i = growable_indices[j];
                 let growable = &children[i];
                 let height = growable.height();
                 if height == smallest {
-                    children[i].set_height(height + add_height);
-                    remaining -= add_height as isize;
+                    let max_height = growable.max_height();
+                    if max_height <= height + add_height {
+                        children[i].set_height(max_height);
+                        remaining -= (max_height - height) as isize;
+                        to_remove.push(j);
+                    } else {
+                        children[i].set_height(height + add_height);
+                        remaining -= add_height as isize;
+                    }
                 }
+            }
+            for j in to_remove.iter().rev() {
+                growable_indices.swap_remove(*j);
             }
             if last_remaining == remaining {
                 break;
@@ -478,12 +501,18 @@ impl Context {
             print!(" pos {:?}", node.pos());
             print!(" minw {:?}", node.min_width());
             let maxw = node.max_width();
-            if node.max_width() >= usize::MAX - 1 {
+            if maxw >= usize::MAX - 1 {
                 print!(" maxw inf");
             } else {
                 print!(" maxw {:?}", maxw);
             }
             print!(" minh {:?}", node.min_height());
+            let maxh = node.max_height();
+            if maxh >= usize::MAX - 1 {
+                print!(" maxh inf");
+            } else {
+                print!(" maxh {:?}", maxh);
+            }
             let len = node.children().len();
             if len == 0 {
                 println!();

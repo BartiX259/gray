@@ -17,6 +17,7 @@ fn main() {
             div!(w: Size::Grow, h: Size::Grow, dir: Dir::Vertical => {
                 div!(w: Size::Grow, h: Size::Grow, bg: Color::Green, minh: 20);
                 div!(w: Size::Grow, h: Size::Grow, bg: Color::Yellow);
+                div!(w: Size::Grow, h: Size::Grow, bg: Color::Magenta, maxh: 2);
             });
         });
         let buf = ctx.screen_buffer();
