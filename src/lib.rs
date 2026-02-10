@@ -135,13 +135,10 @@ impl Context {
         for i in 0..children.len() {
             if let Size::Percent(p) = children[i].cfg_width() {
                 let width = node.width().saturating_sub(pl + pr + total_child_gap);
-                let minw = children[i].min_width();
-                let maxw = children[i].max_width();
-                let new = ((width as f32 * p) as usize).max(minw).min(maxw);
+                let new = (width as f32 * p) as usize;
                 children[i].set_width(new);
-                if maxw == usize::MAX {
-                    children[i].set_max_width(new);
-                }
+                children[i].set_min_width(new);
+                children[i].set_max_width(new);
             }
         }
         let mut growable_indices: Vec<usize> = children.iter()
@@ -157,7 +154,8 @@ impl Context {
         if let Dir::Vertical = node.dir() {
             let width = node.width().saturating_sub(pl + pr);
             for &i in &growable_indices {
-                children[i].set_width(width);
+                let maxw = children[i].max_width();
+                children[i].set_width(width.min(maxw));
             }
             for &i in &shrinkable_indices {
                 let cw = children[i].width();
@@ -310,13 +308,11 @@ impl Context {
         let Node::Label(l) = node else {
             return;
         };
-
         if l.width == 0 {
             l.lines = Vec::new();
             l.height = 0;
             return;
         }
-
         if matches!(l.cfg.overflow, Overflow::Truncate | Overflow::Ellipsis) {
             let Some(line) = l.cfg.text.lines().next() else {
                 l.lines = Vec::new();
@@ -339,7 +335,6 @@ impl Context {
             l.height = 1;
             return;
         }
-
         for line in l.cfg.text.lines() {
             if line.chars().count() <= l.width {
                 l.lines.push(line.to_string());
@@ -380,7 +375,6 @@ impl Context {
                 l.lines.push(new_line);
             }
         }
-
         l.max_height = l.lines.len();
     }
 
@@ -390,13 +384,10 @@ impl Context {
         for i in 0..children.len() {
             if let Size::Percent(p) = children[i].cfg_height() {
                 let height = node.height().saturating_sub(pt + pb + total_child_gap);
-                let minh = children[i].min_height();
-                let maxh = children[i].max_height();
-                let new = ((height as f32 * p) as usize).max(minh).min(maxh);
+                let new = (height as f32 * p) as usize;
                 children[i].set_height(new);
-                if maxh == usize::MAX {
-                    children[i].set_max_height(new);
-                }
+                children[i].set_min_height(new);
+                children[i].set_max_height(new);
             }
         }
         let mut growable_indices: Vec<usize> = children.iter()
@@ -404,13 +395,20 @@ impl Context {
             .filter(|(_, c)| c.max_height() > c.height())
             .map(|(i, _)| i)
             .collect();
-        if growable_indices.is_empty() {
-            return;
-        }
+        let mut shrinkable_indices: Vec<usize> = children.iter()
+            .enumerate()
+            .filter(|(_, c)| c.min_height() < c.height())
+            .map(|(i, _)| i)
+            .collect();
         if let Dir::Horizontal = node.dir() {
             let height = node.height().saturating_sub(pt + pb);
             for &i in &growable_indices {
-                children[i].set_height(height);
+                let maxh = children[i].max_height();
+                children[i].set_height(height.min(maxh));
+            }
+            for &i in &shrinkable_indices {
+                let h = children[i].height();
+                children[i].set_height(h.min(height));
             }
             for i in 0..children.len() {
                 if height < children[i].min_height() {
@@ -476,6 +474,82 @@ impl Context {
                 break;
             }
             last_remaining = remaining;
+        }
+        while remaining < 0 && !shrinkable_indices.is_empty() {
+            let mut largest = 0;
+            let mut second_largest = 0;
+            let mut count_largest = 0;
+            for &i in &shrinkable_indices {
+                let growable = &children[i];
+                let height = growable.height();
+                if height > largest {
+                    second_largest = largest;
+                    largest = height;
+                    count_largest = 1;
+                } else if height > second_largest {
+                    second_largest = height;
+                } else if height == largest {
+                    count_largest += 1;
+                }
+            }
+            if largest == 0 {
+                break;
+            }
+            let sub_height = (largest - second_largest).min((-remaining) as usize / count_largest);
+            if sub_height == 0 {
+                for &i in &shrinkable_indices {
+                    let cw = children[i].height();
+                    if remaining < 0 && cw == largest && cw > children[i].min_height() {
+                        children[i].set_height(cw - 1);
+                        remaining += 1;
+                    }
+                }
+            }
+            let mut to_remove = vec![];
+            for j in 0..shrinkable_indices.len() {
+                let i = shrinkable_indices[j];
+                let growable = &children[i];
+                let height = growable.height();
+                if height == largest {
+                    let min_height = growable.min_height();
+                    if min_height >= height - sub_height {
+                        children[i].set_height(min_height);
+                        remaining += (height - min_height) as isize;
+                        to_remove.push(j);
+                    } else {
+                        children[i].set_height(height - sub_height);
+                        remaining += sub_height as isize;
+                    }
+                }
+            }
+            for j in to_remove.iter().rev() {
+                shrinkable_indices.swap_remove(*j);
+            }
+            if last_remaining == remaining {
+                break;
+            }
+            last_remaining = remaining;
+        }
+        // If children are too big, hide the smallest one until they fit
+        while remaining < 0 {
+            let mut smallest = usize::MAX;
+            let mut smallest_idx = 0;
+            for i in 0..children.len() {
+                let h = children[i].height();
+                if h == 0 {
+                    continue;
+                }
+                if h < smallest {
+                    smallest = h;
+                    smallest_idx = i;
+                }
+            }
+            if smallest == usize::MAX {
+                break;
+            }
+            children[smallest_idx].set_width(0);
+            children[smallest_idx].set_height(0);
+            remaining += smallest as isize;
         }
     }
 
@@ -546,8 +620,9 @@ impl Context {
                         if y >= l.lines.len() {
                             break;
                         }
+                        let mut line = l.lines[y].chars();
                         for x in 0..l.width {
-                            let ch = l.lines[y].chars().nth(x).unwrap_or(' ');
+                            let ch = line.next().unwrap_or(' ');
                             buf.set_pixel(x + l.x, y + l.y, Pixel { fg: l.cfg.fg, bg: types::color::Color::None, ch });
                         }
                     }
