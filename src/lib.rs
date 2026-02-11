@@ -5,13 +5,13 @@ pub mod types;
 mod macros;
 
 
-pub struct Context {
+pub struct Layout {
     nodes: Vec<Node>,
     parent_stack: Vec<usize>,
     reverse_walk_order: Vec<usize>
 }
 
-impl Context {
+impl Layout {
     pub fn new(w: usize, h: usize) -> Self {
         // Initialize with root div
         Self { nodes: vec![Node::Div(Div { cfg: DivConfig { w: Size::Fixed(w), h: Size::Fixed(h), ..Default::default() }, ..Default::default() })], parent_stack: vec![0], reverse_walk_order: vec![] }
@@ -695,27 +695,27 @@ impl Context {
     }
 }
 
-// Black magic until end of file
+// Witchcraft until end of file
 
 thread_local! {
-    static CURRENT_CTX: RefCell<Option<Context>> = RefCell::new(None);
+    static CURRENT_LAYOUT: RefCell<Option<Layout>> = RefCell::new(None);
 }
-impl Context {
-    pub fn scoped<F, R>(ctx: Context, f: F) -> (Context, R) 
+impl Layout {
+    pub fn scoped<F, R>(layout: Layout, f: F) -> (Layout, R) 
     where F: FnOnce() -> R 
     {
-        CURRENT_CTX.with(|slot| *slot.borrow_mut() = Some(ctx));
+        CURRENT_LAYOUT.with(|slot| *slot.borrow_mut() = Some(layout));
         let result = f();
-        let finished_ctx = CURRENT_CTX.with(|slot| slot.borrow_mut().take().unwrap());
-        (finished_ctx, result)
+        let finished_layout = CURRENT_LAYOUT.with(|slot| slot.borrow_mut().take().unwrap());
+        (finished_layout, result)
     }
     pub fn with_current<F, R>(f: F) -> R 
-    where F: FnOnce(&mut Context) -> R 
+    where F: FnOnce(&mut Layout) -> R 
     {
-        CURRENT_CTX.with(|slot| {
+        CURRENT_LAYOUT.with(|slot| {
             let mut opt = slot.borrow_mut();
-            let ctx = opt.as_mut().expect("Macro called outside of gray! block");
-            f(ctx)
+            let layout = opt.as_mut().expect("Macro called outside of gray! block");
+            f(layout)
         })
     }
     fn walk<F>(&mut self, mut f: F) 

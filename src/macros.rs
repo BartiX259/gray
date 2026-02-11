@@ -3,11 +3,11 @@ macro_rules! gray {
     ( w: $w:expr, h: $h:expr => $($code:tt)* ) => {
         {
             // Create a new context and run the code within its scope
-            let (mut ctx, _) = $crate::Context::scoped($crate::Context::new($w, $h), || {
+            let (mut layout, _) = $crate::Layout::scoped($crate::Layout::new($w, $h), || {
                 $($code)*
             });
-            ctx.build();
-            ctx
+            layout.build();
+            layout
         }
     };
 }
@@ -21,9 +21,9 @@ macro_rules! div {
                 ..Default::default() 
             };
             
-            $crate::Context::with_current(|ctx| ctx.begin_div(cfg));
+            $crate::Layout::with_current(|layout| layout.begin_div(cfg));
             $children
-            $crate::Context::with_current(|ctx| ctx.end_div());
+            $crate::Layout::with_current(|layout| layout.end_div());
         }
     };
 
@@ -33,9 +33,9 @@ macro_rules! div {
                 $($k: $v.into()),*, 
                 ..Default::default() 
             };
-            $crate::Context::with_current(|ctx| {
-                ctx.begin_div(cfg);
-                ctx.end_div();
+            $crate::Layout::with_current(|layout| {
+                layout.begin_div(cfg);
+                layout.end_div();
             });
         }
     };
@@ -49,7 +49,7 @@ macro_rules! label {
                 text: $text.into(),
                 ..Default::default()
             };
-            $crate::Context::with_current(|ctx| ctx.label(cfg));
+            $crate::Layout::with_current(|layout| layout.label(cfg));
         }
     };
     ( $($k:ident : $v:expr),* $(,)? ) => {
@@ -58,7 +58,7 @@ macro_rules! label {
                 $($k: $v.into()),*, 
                 ..Default::default() 
             };
-            $crate::Context::with_current(|ctx| ctx.label(cfg));
+            $crate::Layout::with_current(|layout| layout.label(cfg));
         }
     };
 }
