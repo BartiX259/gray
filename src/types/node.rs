@@ -187,7 +187,7 @@ impl Node {
     pub fn cfg_min_width(&self) -> usize {
         match self {
             Node::Div(d) => i32_to_usize(d.cfg.minw),
-            Node::Label(l) => l.cfg.text.split_whitespace().map(|str| str.len()).max().unwrap_or(0) / 2
+            Node::Label(l) => (l.cfg.text.split_whitespace().map(|str| str.len()).max().unwrap_or(0) / 2).min(5)
         }
     }
     pub fn cfg_max_width(&self) -> usize {

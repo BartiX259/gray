@@ -82,8 +82,8 @@ impl ScreenBuffer {
             last_bg = Color::Reset;
             output.push('\n');
         }
+        output.pop();
         output.push_str(&Color::Reset.to_fg_str());
-        output.push_str(&Color::Reset.to_bg_str());
         output
     }
 }
