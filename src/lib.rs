@@ -752,4 +752,12 @@ impl Layout {
             f(child, parent);
         }
     }
+    pub fn walk_ref<F>(&self, mut f: F)
+    where
+        F: FnMut(&Node),
+    {
+        for &id in self.reverse_walk_order.iter().rev() {
+            f(&self.nodes[id]);
+        }
+    }
 }
