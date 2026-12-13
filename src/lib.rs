@@ -1,27 +1,45 @@
+use crate::types::{
+    config::{Align, Dir, DivConfig, LabelConfig, Overflow, Size},
+    node::{Div, Label, Node},
+    render::{Pixel, ScreenBuffer},
+};
 use std::cell::RefCell;
-use crate::types::{config::{Align, Dir, DivConfig, LabelConfig, Overflow, Size}, node::{Div, Label, Node}, render::{Pixel, ScreenBuffer}};
 
-pub mod types;
 mod macros;
-
+pub mod types;
 
 pub struct Layout {
     nodes: Vec<Node>,
     parent_stack: Vec<usize>,
-    reverse_walk_order: Vec<usize>
+    reverse_walk_order: Vec<usize>,
 }
 
 impl Layout {
     pub fn new(w: usize, h: usize) -> Self {
         // Initialize with root div
-        Self { nodes: vec![Node::Div(Div { cfg: DivConfig { w: Size::Fixed(w), h: Size::Fixed(h), ..Default::default() }, ..Default::default() })], parent_stack: vec![0], reverse_walk_order: vec![] }
+        Self {
+            nodes: vec![Node::Div(Div {
+                cfg: DivConfig {
+                    w: Size::Fixed(w),
+                    h: Size::Fixed(h),
+                    ..Default::default()
+                },
+                ..Default::default()
+            })],
+            parent_stack: vec![0],
+            reverse_walk_order: vec![],
+        }
     }
     pub fn begin_div(&mut self, cfg: DivConfig) {
         let id = self.nodes.len();
         let parent_id = self.parent_stack[self.parent_stack.len() - 1];
         let parent = &mut self.nodes[parent_id];
         parent.add_child(id);
-        self.nodes.push(Node::Div(Div { cfg, parent: parent_id, ..Default::default() }));
+        self.nodes.push(Node::Div(Div {
+            cfg,
+            parent: parent_id,
+            ..Default::default()
+        }));
         self.parent_stack.push(id);
     }
     pub fn end_div(&mut self) {
@@ -33,7 +51,11 @@ impl Layout {
         let parent_id = self.parent_stack[self.parent_stack.len() - 1];
         let parent = &mut self.nodes[parent_id];
         parent.add_child(id);
-        self.nodes.push(Node::Label(Label { cfg, parent: parent_id, ..Default::default() }));
+        self.nodes.push(Node::Label(Label {
+            cfg,
+            parent: parent_id,
+            ..Default::default()
+        }));
         self.reverse_walk_order.push(id);
     }
 
@@ -141,12 +163,14 @@ impl Layout {
                 children[i].set_max_width(new);
             }
         }
-        let mut growable_indices: Vec<usize> = children.iter()
+        let mut growable_indices: Vec<usize> = children
+            .iter()
             .enumerate()
             .filter(|(_, c)| c.max_width() > c.width())
             .map(|(i, _)| i)
             .collect();
-        let mut shrinkable_indices: Vec<usize> = children.iter()
+        let mut shrinkable_indices: Vec<usize> = children
+            .iter()
             .enumerate()
             .filter(|(_, c)| c.min_width() < c.width())
             .map(|(i, _)| i)
@@ -375,6 +399,7 @@ impl Layout {
                 l.lines.push(new_line);
             }
         }
+        l.height = l.lines.len();
         l.max_height = l.lines.len();
     }
 
@@ -390,12 +415,14 @@ impl Layout {
                 children[i].set_max_height(new);
             }
         }
-        let mut growable_indices: Vec<usize> = children.iter()
+        let mut growable_indices: Vec<usize> = children
+            .iter()
             .enumerate()
             .filter(|(_, c)| c.max_height() > c.height())
             .map(|(i, _)| i)
             .collect();
-        let mut shrinkable_indices: Vec<usize> = children.iter()
+        let mut shrinkable_indices: Vec<usize> = children
+            .iter()
             .enumerate()
             .filter(|(_, c)| c.min_height() < c.height())
             .map(|(i, _)| i)
@@ -568,7 +595,7 @@ impl Layout {
             match node.align() {
                 Align::TopLeft | Align::Left | Align::BotLeft => (),
                 Align::Top | Align::Center | Align::Bot => x += remaining_width / 2,
-                Align::TopRight | Align::Right | Align::BotRight => x += remaining_width
+                Align::TopRight | Align::Right | Align::BotRight => x += remaining_width,
             }
         }
         let available_height = node.height().saturating_sub(pt + pb);
@@ -578,7 +605,7 @@ impl Layout {
             match node.align() {
                 Align::TopLeft | Align::Top | Align::TopRight => (),
                 Align::Left | Align::Center | Align::Right => y += remaining_height / 2,
-                Align::BotLeft | Align::Bot | Align::BotRight => y += remaining_height
+                Align::BotLeft | Align::Bot | Align::BotRight => y += remaining_height,
             }
         }
         for child in children {
@@ -586,16 +613,24 @@ impl Layout {
             if let Dir::Horizontal = dir {
                 match node.align() {
                     Align::TopLeft | Align::Top | Align::TopRight => (),
-                    Align::Left | Align::Center | Align::Right => child.set_pos(x, y + (available_height.saturating_sub(child.height())) / 2),
-                    Align::BotLeft | Align::Bot | Align::BotRight => child.set_pos(x, y + available_height.saturating_sub(child.height()))
+                    Align::Left | Align::Center | Align::Right => {
+                        child.set_pos(x, y + (available_height.saturating_sub(child.height())) / 2)
+                    }
+                    Align::BotLeft | Align::Bot | Align::BotRight => {
+                        child.set_pos(x, y + available_height.saturating_sub(child.height()))
+                    }
                 }
                 x += child.width();
                 x += child_gap;
             } else {
                 match node.align() {
                     Align::TopLeft | Align::Left | Align::BotLeft => (),
-                    Align::Top | Align::Center | Align::Bot => child.set_pos(x + (available_width.saturating_sub(child.width())) / 2, y),
-                    Align::TopRight | Align::Right | Align::BotRight => child.set_pos(x + available_width.saturating_sub(child.width()), y)
+                    Align::Top | Align::Center | Align::Bot => {
+                        child.set_pos(x + (available_width.saturating_sub(child.width())) / 2, y)
+                    }
+                    Align::TopRight | Align::Right | Align::BotRight => {
+                        child.set_pos(x + available_width.saturating_sub(child.width()), y)
+                    }
                 }
                 y += child.height();
                 y += child_gap;
@@ -606,25 +641,38 @@ impl Layout {
     pub fn screen_buffer(&mut self) -> ScreenBuffer {
         let root = &self.nodes[0];
         let mut buf = ScreenBuffer::new(root.width(), root.height());
-        self.walk(|node, _| {
-            match node {
-                Node::Div(d) => {
-                    for y in 0..d.height {
-                        for x in 0..d.width {
-                            buf.set_pixel(x + d.x, y + d.y, Pixel { bg: d.cfg.bg, ..Default::default() });
-                        }
+        self.walk(|node, _| match node {
+            Node::Div(d) => {
+                for y in 0..d.height {
+                    for x in 0..d.width {
+                        buf.set_pixel(
+                            x + d.x,
+                            y + d.y,
+                            Pixel {
+                                bg: d.cfg.bg,
+                                ..Default::default()
+                            },
+                        );
                     }
                 }
-                Node::Label(l) => {
-                    for y in 0..l.height {
-                        if y >= l.lines.len() {
-                            break;
-                        }
-                        let mut line = l.lines[y].chars();
-                        for x in 0..l.width {
-                            let ch = line.next().unwrap_or(' ');
-                            buf.set_pixel(x + l.x, y + l.y, Pixel { fg: l.cfg.fg, bg: types::color::Color::None, ch });
-                        }
+            }
+            Node::Label(l) => {
+                for y in 0..l.height {
+                    if y >= l.lines.len() {
+                        break;
+                    }
+                    let mut line = l.lines[y].chars();
+                    for x in 0..l.width {
+                        let ch = line.next().unwrap_or(' ');
+                        buf.set_pixel(
+                            x + l.x,
+                            y + l.y,
+                            Pixel {
+                                fg: l.cfg.fg,
+                                bg: types::color::Color::None,
+                                ch,
+                            },
+                        );
                     }
                 }
             }
@@ -642,7 +690,7 @@ impl Layout {
             }
             match node {
                 Node::Div(_) => print!("Div"),
-                Node::Label(l) => print!("Label {:?}", l.lines)
+                Node::Label(l) => print!("Label {:?}", l.lines),
             }
             print!(" width {}", node.width());
             print!(" height {}", node.height());
@@ -701,16 +749,18 @@ thread_local! {
     static CURRENT_LAYOUT: RefCell<Option<Layout>> = RefCell::new(None);
 }
 impl Layout {
-    pub fn scoped<F, R>(layout: Layout, f: F) -> (Layout, R) 
-    where F: FnOnce() -> R 
+    pub fn scoped<F, R>(layout: Layout, f: F) -> (Layout, R)
+    where
+        F: FnOnce() -> R,
     {
         CURRENT_LAYOUT.with(|slot| *slot.borrow_mut() = Some(layout));
         let result = f();
         let finished_layout = CURRENT_LAYOUT.with(|slot| slot.borrow_mut().take().unwrap());
         (finished_layout, result)
     }
-    pub fn with_current<F, R>(f: F) -> R 
-    where F: FnOnce(&mut Layout) -> R 
+    pub fn with_current<F, R>(f: F) -> R
+    where
+        F: FnOnce(&mut Layout) -> R,
     {
         CURRENT_LAYOUT.with(|slot| {
             let mut opt = slot.borrow_mut();
@@ -718,14 +768,16 @@ impl Layout {
             f(layout)
         })
     }
-    fn walk<F>(&mut self, mut f: F) 
-    where F: FnMut(&mut Node, Vec<&mut Node>) 
+    fn walk<F>(&mut self, mut f: F)
+    where
+        F: FnMut(&mut Node, Vec<&mut Node>),
     {
         let ptr = self.nodes.as_mut_ptr();
         for &id in self.reverse_walk_order.iter().rev() {
             unsafe {
                 let node = &mut *ptr.add(id);
-                let children: Vec<&mut Node> = node.children()
+                let children: Vec<&mut Node> = node
+                    .children()
                     .iter()
                     .map(|&child_id| &mut *ptr.add(child_id))
                     .collect();
@@ -733,10 +785,13 @@ impl Layout {
             }
         }
     }
-    fn reverse_walk<F>(&mut self, mut f: F) 
-    where F: FnMut(&mut Node, &mut Node) 
+    fn reverse_walk<F>(&mut self, mut f: F)
+    where
+        F: FnMut(&mut Node, &mut Node),
     {
-        let mut tmp_parent = Node::Div(Div { ..Default::default() });
+        let mut tmp_parent = Node::Div(Div {
+            ..Default::default()
+        });
         for i in 0..self.reverse_walk_order.len() {
             let id = self.reverse_walk_order[i];
             let parent_id = self.nodes[id].parent();
