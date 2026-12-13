@@ -328,7 +328,7 @@ impl Layout {
         }
     }
 
-    fn wrap_text(node: &mut Node, _parent: &mut Node) {
+fn wrap_text(node: &mut Node, _parent: &mut Node) {
         let Node::Label(l) = node else {
             return;
         };
@@ -347,12 +347,13 @@ impl Layout {
             if line.chars().count() <= l.width {
                 l.lines.push(line.to_string());
             } else if let Overflow::Truncate = l.cfg.overflow {
-                l.lines.push(line[0..l.width].to_string());
+                l.lines.push(line.chars().take(l.width).collect());
             } else if let Overflow::Ellipsis = l.cfg.overflow {
-                let mut str = String::new();
-                if l.width > 3 {
-                    str.push_str(&line[0..l.width - 3]);
-                }
+                let mut str: String = if l.width > 3 {
+                    line.chars().take(l.width - 3).collect()
+                } else {
+                    String::new()
+                };
                 str.push_str(&".".repeat(l.width.min(3)));
                 l.lines.push(str);
             }

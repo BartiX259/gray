@@ -172,10 +172,10 @@ impl Node {
             Node::Label(_) => Default::default()
         }
     }
-    pub fn cfg_width(&self) -> Size {
+pub fn cfg_width(&self) -> Size {
         match self {
             Node::Div(d) => d.cfg.w.clone(),
-            Node::Label(l) => Size::Fixed(l.cfg.text.split_whitespace().map(|str| str.len()).max().unwrap_or(0)),
+            Node::Label(l) => Size::Fixed(l.cfg.text.split_whitespace().map(|str| str.chars().count()).max().unwrap_or(0)),
         }
     }
     pub fn cfg_height(&self) -> Size {
@@ -184,16 +184,16 @@ impl Node {
             Node::Label(_) => Size::Fit
         }
     }
-    pub fn cfg_min_width(&self) -> usize {
+pub fn cfg_min_width(&self) -> usize {
         match self {
             Node::Div(d) => i32_to_usize(d.cfg.minw),
-            Node::Label(l) => (l.cfg.text.split_whitespace().map(|str| str.len()).max().unwrap_or(0) / 2).min(5)
+            Node::Label(l) => (l.cfg.text.split_whitespace().map(|str| str.chars().count()).max().unwrap_or(0) / 2).min(5)
         }
     }
-    pub fn cfg_max_width(&self) -> usize {
+pub fn cfg_max_width(&self) -> usize {
         match self {
             Node::Div(d) => i32_to_usize(d.cfg.maxw),
-            Node::Label(l) => l.cfg.text.len()
+            Node::Label(l) => l.cfg.text.chars().count()
         }
     }
     pub fn cfg_min_height(&self) -> usize {
